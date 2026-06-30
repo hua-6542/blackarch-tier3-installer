@@ -28,9 +28,12 @@
 set -euo pipefail
 
 # ── 配置（可被环境变量覆盖）──
+# 注意：HOSTNAME 和 USERNAME 是 bash 内置变量，不能直接用！
+# bash 启动时会自动给 \$HOSTNAME 设当前主机名、\$USERNAME 设当前用户名。
+# 我们用 TARGET_* 前缀避开冲突。
 TARGET_DISK="${TARGET_DISK:-/dev/vda}"
-HOSTNAME="${HOSTNAME:-ba-tier3}"
-USERNAME="${USERNAME:-karen}"
+TARGET_HOSTNAME="${TARGET_HOSTNAME:-ba-tier3}"
+TARGET_USER="${TARGET_USER:-karen}"
 TIMEZONE="${TIMEZONE:-Asia/Shanghai}"
 LOCALE_CN="zh_CN.UTF-8"
 LOCALE_EN="en_US.UTF-8"
@@ -56,7 +59,7 @@ command -v pacstrap >/dev/null || die "缺 pacstrap，确认是 Arch ISO"
 command -v arch-chroot >/dev/null || die "缺 arch-chroot"
 ping -c 1 -W 3 mirrors.tuna.tsinghua.edu.cn >/dev/null 2>&1 || \
   die "网络不通，先 ip link / dhcpcd 起来"
-ok "前置 OK (盘=$TARGET_DISK 主机名=$HOSTNAME 用户=$USERNAME)"
+ok "前置 OK (盘=$TARGET_DISK 主机名=$TARGET_HOSTNAME 用户=$TARGET_USER)"
 
 # ── 2. 用户确认（破坏性操作）──
 echo
@@ -73,8 +76,8 @@ cat <<EOF
     - sudo, base-devel, git, vim, zsh
     - BlackArch repo + keyring (装完可直接 pacman -S 任何 BA 工具)
 
-  系统主机名: $HOSTNAME
-  登录用户:   $USERNAME (wheel 组，sudo 免密)
+  系统主机名: $TARGET_HOSTNAME
+  登录用户:   $TARGET_USER (wheel 组，sudo 免密)
   时区:       $TIMEZONE
   Locale:     $LOCALE_CN + $LOCALE_EN
   Bootloader: GRUB (BIOS)
@@ -91,9 +94,9 @@ say "设 root 密码（直接回车 = 用 toor 占位）："
 read -rsp "root password: " ROOT_PW || true; echo
 ROOT_PW="${ROOT_PW:-toor}"
 echo
-say "设 $USERNAME 密码（直接回车 = 用 $USERNAME 占位）："
-read -rsp "$USERNAME password: " USER_PW || true; echo
-USER_PW="${USER_PW:-$USERNAME}"
+say "设 $TARGET_USER 密码（直接回车 = 用 $TARGET_USER 占位）："
+read -rsp "$TARGET_USER password: " USER_PW || true; echo
+USER_PW="${USER_PW:-$TARGET_USER}"
 ok "凭据已收"
 
 # ── 3. 配镜像（国内）──
@@ -169,21 +172,21 @@ locale-gen
 echo "LANG=$LOCALE_EN" > /etc/locale.conf
 
 # 主机名
-echo "$HOSTNAME" > /etc/hostname
+echo "$TARGET_HOSTNAME" > /etc/hostname
 cat > /etc/hosts <<HOSTS
 127.0.0.1   localhost
 ::1         localhost
-127.0.1.1   $HOSTNAME.localdomain $HOSTNAME
+127.0.1.1   $TARGET_HOSTNAME.localdomain $TARGET_HOSTNAME
 HOSTS
 
 # root 密码
 echo "root:$ROOT_PW" | chpasswd
 
 # 加用户 + sudo 免密
-useradd -m -G wheel,users,storage,power -s /bin/zsh "$USERNAME"
-echo "$USERNAME:$USER_PW" | chpasswd
-echo "$USERNAME ALL=(ALL) NOPASSWD: ALL" > "/etc/sudoers.d/$USERNAME"
-chmod 440 "/etc/sudoers.d/$USERNAME"
+useradd -m -G wheel,users,storage,power -s /bin/zsh "$TARGET_USER"
+echo "$TARGET_USER:$USER_PW" | chpasswd
+echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" > "/etc/sudoers.d/$TARGET_USER"
+chmod 440 "/etc/sudoers.d/$TARGET_USER"
 
 # GRUB (BIOS)
 grub-install --target=i386-pc --recheck "$TARGET_DISK"
@@ -249,7 +252,7 @@ cat <<EOF
       virsh -c qemu:///system net-dhcp-leases default   # 看 VM IP
 
   ▶ 然后 SSH 进真系统:
-      ssh $USERNAME@<VM 的 IP>        # 密码 = 你刚才设的 $USERNAME 密码
+      ssh $TARGET_USER@<VM 的 IP>        # 密码 = 你刚才设的 $TARGET_USER 密码
 
   ▶ 在真系统里随便装 BA 工具:
       sudo pacman -S blackarch/aircrack-ng
