@@ -189,8 +189,19 @@ echo "$TARGET_USER ALL=(ALL) NOPASSWD: ALL" > "/etc/sudoers.d/$TARGET_USER"
 chmod 440 "/etc/sudoers.d/$TARGET_USER"
 
 # GRUB (BIOS)
-grub-install --target=i386-pc --recheck "$TARGET_DISK"
+grub-install --target=i386-pc --recheck --debug "$TARGET_DISK" 2>&1 | tail -10
 grub-mkconfig -o /boot/grub/grub.cfg
+
+# 验证 MBR 真有引导代码（前 446 字节不能全 0）
+mbr_first_bytes=\$(dd if="$TARGET_DISK" bs=1 count=4 status=none | xxd -p)
+if [ "\$mbr_first_bytes" = "00000000" ]; then
+  echo "✗ MBR 仍是空的，grub-install 没真把代码写进去！"
+  echo "  dd 头几字节: \$mbr_first_bytes"
+  echo "  这次安装大概率不能 boot，请检查 grub-install 上面的输出"
+  exit 1
+else
+  echo "✓ MBR 引导代码已写入（前 4 字节: \$mbr_first_bytes）"
+fi
 
 # 启用必备服务
 systemctl enable NetworkManager.service
