@@ -229,12 +229,13 @@ if grep -q '^\[blackarch\]' /etc/pacman.conf; then
 fi
 
 # 配 BlackArch 镜像（国内）
-# 用 quoted heredoc 让 \$repo / \$arch 保持字面值，避免被 chroot 里的 bash 展开
+# 两层 heredoc 嵌套：外层 <<CHROOT_EOF（不带引号）会展开 \$repo
+# 所以必须用 \\\$ 让外层 bash 写入 \$，内层 chroot bash 再用 <<'MIRROR' 让 \$repo 保留
 cat > /etc/pacman.d/blackarch-mirrorlist <<'MIRROR'
-Server = https://mirrors.tuna.tsinghua.edu.cn/blackarch/$repo/os/$arch
-Server = https://mirrors.ustc.edu.cn/blackarch/$repo/os/$arch
-Server = https://mirrors.nju.edu.cn/blackarch/$repo/os/$arch
-Server = https://mirrors.aliyun.com/blackarch/$repo/os/$arch
+Server = https://mirrors.tuna.tsinghua.edu.cn/blackarch/\$repo/os/\$arch
+Server = https://mirrors.ustc.edu.cn/blackarch/\$repo/os/\$arch
+Server = https://mirrors.nju.edu.cn/blackarch/\$repo/os/\$arch
+Server = https://mirrors.aliyun.com/blackarch/\$repo/os/\$arch
 MIRROR
 
 # 同步 BA db
